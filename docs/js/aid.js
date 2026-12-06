@@ -543,7 +543,7 @@ window.AidModule = core => {
   function parseNote(text) {
     let s = arDigits(text || '').replace(/[‎‏]/g, '').trim();
     let date = null;
-    const dm = s.match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})/);
+    const dm = s.match(/(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4})/);
     if (dm) { date = window.dmyToIso(`${dm[1]}/${dm[2]}/${dm[3]}`); s = s.replace(dm[0], ' '); }
     const iso = !date && s.match(/(\d{4})-(\d{2})-(\d{2})/);
     if (iso) { date = iso[0]; s = s.replace(iso[0], ' '); }
@@ -616,7 +616,7 @@ window.AidModule = core => {
 
   // صف العناوين: أول صف (من أول 15) فيه عمود اسم المستفيد. ما قبله عنوان الكشف
   function splitHeader(rows) {
-    const isName = c => { const h = normN(c); return /(^|\s)(الاسم|اسم)(\s|$)/.test(h) && !/(معيل|الام|الاب|والد|المشروع|البرنامج)/.test(h); };
+    const isName = c => { const h = normN(c).toLowerCase(); return (/(^|\s)(الاسم|اسم)(\s|$)/.test(h) && !/(معيل|الام|الاب|والد|المشروع|البرنامج)/.test(h)) || /^(patient |beneficiary |full )?name$/.test(h); };
     const hi = rows.slice(0, 15).findIndex(r => r.some(isName));
     if (hi < 0) return null;
     const title = rows.slice(0, hi).map(r => r.filter(c => String(c).trim()).join(' ')).join(' ').trim();
@@ -720,6 +720,7 @@ window.AidModule = core => {
         const H = headers.map(nh);
         let i = H.findIndex(h => h && !notBen(h) && generic(h));
         if (i < 0) i = H.findIndex(h => h && !notBen(h) && /(^|\s)(الاسم|اسم)(\s|$)/.test(h) && !/(صوره|رابط|توقيع)/.test(h));
+        if (i < 0) i = H.findIndex(h => /^(patient |beneficiary |full )?name$/.test(h));
         return i;
       })();
       if (nameCol >= 0) used.add(nameCol);
