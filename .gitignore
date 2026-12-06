@@ -1,0 +1,7 @@
+.claude/
+node_modules/
+.DS_Store
+Thumbs.db
+# كشوف المستفيدين وملفات الاستيراد - بيانات حساسة، لا ترفع أبداً
+private/
+*.zip

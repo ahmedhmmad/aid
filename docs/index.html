@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>نظام إدارة المساعدات | THIRD PILLAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+
+<div id="boot" class="boot">جارِ التحميل…</div>
+
+<!-- ============ تسجيل الدخول ============ -->
+<section id="loginView" class="login" hidden>
+  <div class="login-card">
+    <div class="brand-box"><img src="img/logo.png" alt="THIRD PILLAR — returning favours bestowed upon us"></div>
+    <h1>نظام إدارة المساعدات</h1>
+    <p class="sub">مؤسسة الركيزة الثالثة</p>
+    <form id="loginForm" novalidate>
+      <label>اسم المستخدم أو البريد الإلكتروني
+        <input type="text" name="email" required autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false">
+      </label>
+      <label>كلمة المرور
+        <input type="password" name="password" required autocomplete="current-password" dir="ltr">
+      </label>
+      <button class="btn block" type="submit">تسجيل الدخول</button>
+      <p id="loginMsg" class="msg err" role="alert"></p>
+    </form>
+  </div>
+</section>
+
+<!-- ============ التطبيق ============ -->
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <div class="side-brand">
+      <div class="brand-box sm"><img src="img/logo.png" alt="THIRD PILLAR — returning favours bestowed upon us"></div>
+    </div>
+    <nav id="nav" class="nav">
+      <a href="#/" data-route="home"><svg><use href="#i-home"/></svg><span>الرئيسية</span></a>
+      <a href="#/aid" data-route="aid"><svg><use href="#i-gift"/></svg><span>سجل المساعدات</span></a>
+      <a href="#/aid-new" data-route="aid-new-nav"><svg><use href="#i-plus"/></svg><span>صرف مساعدة</span></a>
+      <a href="#/beneficiaries" data-route="beneficiaries"><svg><use href="#i-users"/></svg><span>المستفيدون</span></a>
+      <a href="#/aid-import" data-route="aid-import" data-admin><svg><use href="#i-up"/></svg><span>استيراد Excel</span></a>
+      <a href="#/aid-settings" data-route="aid-settings" data-admin><svg><use href="#i-gear"/></svg><span>الإعدادات</span></a>
+      <div class="nav-h">مشاريع أخرى</div>
+      <a href="https://ahmedhmmad.github.io/orphans/" target="_blank" rel="noopener"><svg><use href="#i-list"/></svg><span>مشروع الأيتام ↗</span></a>
+    </nav>
+    <div class="side-user">
+      <div class="who"><b id="meName"></b><small id="meRole"></small></div>
+      <div class="acts"><button id="pwBtn" class="btn ghost sm" type="button" title="تغيير كلمة المرور">🔑</button><button id="logoutBtn" class="btn ghost sm" type="button">خروج</button></div>
+    </div>
+  </aside>
+  <main id="view" class="main"></main>
+</div>
+
+<dialog id="pwDialog" class="dlg">
+  <form id="pwForm" novalidate>
+    <h3>تغيير كلمة المرور</h3>
+    <label>كلمة المرور الحالية<input type="password" name="cur" dir="ltr" required autocomplete="current-password"></label>
+    <label>كلمة المرور الجديدة (8 أحرف فأكثر)<input type="password" name="new1" dir="ltr" required minlength="8" autocomplete="new-password"></label>
+    <label>تأكيد كلمة المرور الجديدة<input type="password" name="new2" dir="ltr" required autocomplete="new-password"></label>
+    <p id="pwMsg" class="msg err" role="alert"></p>
+    <div class="btns"><button type="button" class="btn ghost" id="pwCancel">إلغاء</button><button type="submit" class="btn">حفظ</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 4.4 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3h8V7h2v4h8V8a1 1 0 0 0-1-1zM9 7a1 1 0 1 1 1-1v1zm6 0h-1V6a1 1 0 1 1 1 1zM4 13v7a1 1 0 0 0 1 1h6v-8zm9 8h6a1 1 0 0 0 1-1v-7h-7z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M11 16V7.8l-3.3 3.3-1.4-1.4L12 4l5.7 5.7-1.4 1.4L13 7.8V16zm-7 2h16v2H4z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.7a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6zM17 11a3 3 0 1 0 0-6 4 4 0 0 1 0 6zm1 2.2c2.4.6 4 2.3 4 4.8h-4c0-1.8-.4-3.4-1.3-4.7z"/></symbol>
+</svg>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js?v=1"></script>
+<script src="js/dates.js?v=1"></script>
+<script src="js/vendor/xlsx.full.min.js"></script>
+<script src="js/aid.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
