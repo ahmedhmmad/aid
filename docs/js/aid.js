@@ -264,7 +264,7 @@ window.AidModule = core => {
         <select id="as"><option value="">كل الحالات</option>${opt(STATUS)}</select>
         <label class="inl">من <input id="af" type="date"></label><label class="inl">إلى <input id="ato" type="date"></label></div>
       <div id="aTot" class="stats sm"></div>
-      <div class="card" style="padding:0"><div class="table-wrap"><table class="list"><thead><tr><th>التاريخ</th><th>المستفيد</th><th>رقم الهوية</th><th>الجوال</th><th>العنوان</th><th>المعيل</th><th>الدخول لمصر</th><th>النوع</th><th>المبلغ / الكمية</th><th>البرنامج</th><th>الحالة</th><th></th></tr></thead>
+      <div class="card" style="padding:0"><div class="table-wrap"><table class="list aid-log"><thead><tr><th>التاريخ</th><th>المستفيد</th><th>رقم الهوية</th><th>الجوال</th><th>العنوان</th><th>المعيل</th><th>الدخول لمصر</th><th>النوع</th><th>المبلغ / الكمية</th><th>البرنامج</th><th>الحالة</th><th></th></tr></thead>
       <tbody id="arows"><tr><td colspan="11" class="empty">جارِ التحميل…</td></tr></tbody></table></div></div>`;
     window.initDates(view);
     let ctx;
