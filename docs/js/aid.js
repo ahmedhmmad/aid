@@ -520,7 +520,7 @@ window.AidModule = core => {
     ['case_description', 'وصف الحالة', ['وصف الحالة', 'الحالة', 'الحالة الصحية', 'حالة', 'case']],
     ['notes', 'ملاحظات', ['ملاحظات', 'notes']],
     ['a_type', 'نوع المساعدة', ['نوع المساعدة', 'المساعدة', 'النوع', 'نوع الدعم', 'نوع الصرف', 'aid type']],
-    ['a_amount', 'المبلغ', ['المبلغ', 'القيمة', 'قيمة', 'مبلغ', 'amount']],
+    ['a_amount', 'المبلغ', ['المبلغ', 'القيمة', 'قيمة', 'مبلغ', 'التكلفة', 'التكلفه', 'التكاليف', 'تكلفة', 'amount', 'cost']],
     ['a_currency', 'العملة', ['العملة', 'currency']],
     ['a_quantity', 'الكمية', ['الكمية', 'quantity']],
     ['a_date', 'تاريخ المساعدة', ['تاريخ المساعدة', 'تاريخ الصرف', 'التاريخ', 'aid date', 'date']],
@@ -795,6 +795,7 @@ window.AidModule = core => {
           if (!ar || ar.length < 1000) break;
         }
       }
+      const amtHead = map.a_amount >= 0 ? ($(`[data-map="a_amount"] option[value="${map.a_amount}"]`)?.textContent || '') : ''; // «التكلفة بالجنيه» ➜ EGP
       const get =(r, k) => (map[k] >= 0 ? r[map[k]] : '');
       const str = v => { const s = String(v ?? '').trim(); return s === '' ? null : s; };
       const def = { kind: $('#defKind').value, type: $('#defType').value || null, amt: $('#defAmt').value, cur: $('#defCur').value, date: $('#defDate').value };
@@ -838,10 +839,10 @@ window.AidModule = core => {
           const adRaw = get(r, 'a_date'); const ad = adRaw !== '' ? toIso(adRaw) : def.date;
           if (!ad) errs.push('تاريخ المساعدة غير مفهوم');
           const amtRaw = str(get(r, 'a_amount')) ?? (def.amt || null);
-          const amt = amtRaw == null ? null : Number(arDigits(amtRaw).replace(/[^\d.]/g, ''));
+          const amt = amtRaw == null ? null : Number(arDigits(amtRaw).replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/[^\d.]/g, ''));
           if (amtRaw != null && isNaN(amt)) errs.push('مبلغ غير صحيح');
           const q = str(get(r, 'a_quantity'));
-          aid = { type_id: type, amount: amt, quantity: q == null ? null : Number(q), currency: (curOf(str(get(r, 'a_currency')) || '') || curOf(String(amtRaw ?? '')) || str(get(r, 'a_currency')) || def.cur).toUpperCase(), aid_date: ad, status: ad && ad > today() ? 'planned' : 'delivered' };
+          aid = { type_id: type, amount: amt, quantity: q == null ? null : Number(q), currency: (curOf(str(get(r, 'a_currency')) || '') || curOf(String(amtRaw ?? '')) || curOf(amtHead) || str(get(r, 'a_currency')) || def.cur).toUpperCase(), aid_date: ad, status: ad && ad > today() ? 'planned' : 'delivered' };
         }
         if (aid && existing && gotAid.has(existing.id)) errs.push('استلم مساعدة في هذا البرنامج من قبل');
         return { row: rowNos[i], ben, existing, aid, errs, warns, idBad: idn ? checkId(idn) : null };
