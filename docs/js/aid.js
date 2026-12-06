@@ -793,8 +793,8 @@ window.AidModule = core => {
       const progSel = $('#impProg').value, gotAid = new Set();
       if (progSel && !progSel.startsWith('__')) {
         for (let from = 0; ; from += 1000) {
-          const { data: ar } = await sb.from('aid_records').select('beneficiary_id').eq('program_id', progSel).range(from, from + 999);
-          (ar || []).forEach(x => gotAid.add(x.beneficiary_id));
+          const { data: ar } = await sb.from('aid_records').select('beneficiary_id, aid_date').eq('program_id', progSel).range(from, from + 999);
+          (ar || []).forEach(x => gotAid.add(x.beneficiary_id + '|' + x.aid_date));
           if (!ar || ar.length < 1000) break;
         }
       }
@@ -847,7 +847,7 @@ window.AidModule = core => {
           const q = str(get(r, 'a_quantity'));
           aid = { type_id: type, amount: amt, quantity: q == null ? null : Number(q), currency: (curOf(str(get(r, 'a_currency')) || '') || curOf(String(amtRaw ?? '')) || curOf(amtHead) || str(get(r, 'a_currency')) || def.cur).toUpperCase(), aid_date: ad, status: ad && ad > today() ? 'planned' : 'delivered' };
         }
-        if (aid && existing && gotAid.has(existing.id)) errs.push('استلم مساعدة في هذا البرنامج من قبل');
+        if (aid && existing && gotAid.has(existing.id + '|' + aid.aid_date)) errs.push('استلم مساعدة في هذا البرنامج من قبل');
         return { row: rowNos[i], ben, existing, aid, errs, warns, idBad: idn ? checkId(idn) : null };
       });
       const n = { new: items.filter(x => !x.errs.length && !x.existing).length, ex: items.filter(x => !x.errs.length && x.existing).length, err: items.filter(x => x.errs.length).length, aid: items.filter(x => !x.errs.length && x.aid).length };
@@ -875,7 +875,7 @@ window.AidModule = core => {
         ['err', 'هويات خاطئة', items.filter(x => x.idBad).map(x => `صف ${x.row}: ${esc(x.ben.full_name || '—')} — ${esc(x.idBad.msg)}${x.idBad.suggest ? ` <small>(المقترح <b dir="ltr">${x.idBad.suggest}</b>)</small>` : ''}`)],
         ['err', 'هويات مكرَّرة في الملف', items.filter(x => x.errs.some(t => t.startsWith('الهوية مكرَّرة'))).map(x => `صف ${x.row}: ${esc(x.ben.full_name || '—')} — <span dir="ltr">${esc(x.ben.id_number)}</span> ${esc(x.errs.find(t => t.startsWith('الهوية مكرَّرة')).replace('الهوية مكرَّرة في الملف', 'مكرر مع'))}`)],
         ['warn', 'أسماء مكرَّرة في الملف', Object.values(byName).filter(l => l.length > 1).map(l => `${esc(l[0].ben.full_name)} — الصفوف ${l.map(x => x.row).join('، ')}`)],
-        ['err', 'استلموا في هذا البرنامج من قبل (لن تُكرَّر مساعدتهم)', items.filter(x => x.errs.includes('استلم مساعدة في هذا البرنامج من قبل')).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
+        ['err', 'استلموا في هذا البرنامج بنفس التاريخ من قبل (لن تُكرَّر مساعدتهم)', items.filter(x => x.errs.includes('استلم مساعدة في هذا البرنامج من قبل')).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
         ['warn', 'أسماء غير رباعية', items.filter(x => x.warns.includes('الاسم ليس رباعياً')).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
         ['err', 'صفوف بلا اسم (لن تُستورد)', items.filter(x => !x.ben.full_name).map(x => `صف ${x.row}${x.ben.id_number ? ` — هوية <span dir="ltr">${esc(x.ben.id_number)}</span>` : ''}`)],
         ['warn', 'صفوف فارغة داخل الكشف', emptyRows.length ? [`الصفوف ${emptyRows.join('، ')}`] : []],
