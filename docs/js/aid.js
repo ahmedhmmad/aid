@@ -265,7 +265,8 @@ window.AidModule = core => {
         <label class="inl">من <input id="af" type="date"></label><label class="inl">إلى <input id="ato" type="date"></label></div>
       <div id="aTot" class="stats sm"></div>
       <div class="card" style="padding:0"><div class="table-wrap"><table class="list aid-log"><thead><tr><th>التاريخ</th><th>المستفيد</th><th>رقم الهوية</th><th>الجوال</th><th>العنوان</th><th>المعيل</th><th>الدخول لمصر</th><th>النوع</th><th>المبلغ / الكمية</th><th>البرنامج</th><th>الحالة</th><th></th></tr></thead>
-      <tbody id="arows"><tr><td colspan="11" class="empty">جارِ التحميل…</td></tr></tbody></table></div></div>`;
+      <tbody id="arows"><tr><td colspan="11" class="empty">جارِ التحميل…</td></tr></tbody></table></div></div>
+      <div id="apager" class="pager"></div>`;
     window.initDates(view);
     let ctx;
     const load = async () => {
@@ -281,23 +282,34 @@ window.AidModule = core => {
         return (!k || b.kind === k) && (!t || r.type_id === t) && (!p || r.program_id === p) && (!s || r.status === s) && (!f || r.aid_date >= f) && (!to || r.aid_date <= to) && matches(b, q);
       }).sort((a, b) => (b.aid_date > a.aid_date ? 1 : b.aid_date < a.aid_date ? -1 : 0));
     };
+    let page = 1, pageSize = 50;
     const draw = () => {
       const l = shown();
+      const pages = Math.max(1, Math.ceil(l.length / pageSize));
+      if (page > pages) page = pages;
       const del = delivered(l), pl = l.filter(r => r.status === 'planned');
       $('#aTot').innerHTML = `<div class="stat"><div class="lbl">عدد السجلات</div><div class="num">${l.length}</div><div class="hint">${new Set(l.map(r => r.beneficiary_id)).size} مستفيد</div></div>
         <div class="stat"><div class="lbl">إجمالي المُسلَّم</div><div class="num txt">${sumLines(sumBy(del))}</div></div>
         <div class="stat"><div class="lbl">المخطَّط</div><div class="num txt">${sumLines(sumBy(pl))}</div><div class="hint">${pl.length} سجل</div></div>`;
-      $('#arows').innerHTML = l.length ? l.slice(0, 1500).map(r => { const b = ctx.benById[r.beneficiary_id] || {}; return `<tr>
+      $('#arows').innerHTML = l.length ? l.slice((page - 1) * pageSize, page * pageSize).map(r => { const b = ctx.benById[r.beneficiary_id] || {}; return `<tr>
         <td>${printDate(r.aid_date)}</td><td><a href="#/aid-person?id=${b.id}"><b>${esc(b.full_name)}</b></a> <small class="muted">${KINDS[b.kind] || ''}</small></td>
         <td dir="ltr" style="text-align:end">${esc(b.id_number)}</td><td dir="ltr" style="text-align:end">${esc(b.phone)}</td><td><small>${esc(b.address)}</small></td><td>${esc(b.guardian_name)}</td><td>${printDate(b.arrival_date)}</td><td>${esc(ctx.typeName[r.type_id])}</td>
         <td><b>${r.amount != null ? money(r.amount, r.currency) : ''}</b>${r.quantity != null ? ` <small>× ${esc(r.quantity)}</small>` : ''}</td>
         <td>${esc(ctx.progName[r.program_id] || '')}</td><td><span class="tag ${STATUS_TAG[r.status]}">${STATUS[r.status]}</span></td><td class="act">${recActs(r)}</td></tr>`; }).join('')
         : '<tr><td colspan="11" class="empty">لا توجد مساعدات بهذه المرشحات.</td></tr>';
+      const from = l.length ? (page - 1) * pageSize + 1 : 0, to = Math.min(page * pageSize, l.length);
+      const near = [...new Set([1, 2, page - 1, page, page + 1, pages - 1, pages])].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
+      const nums = near.map((n, i) => (i && n - near[i - 1] > 1 ? '<span class="gap">…</span>' : '') + `<button type="button" class="pg${n === page ? ' on' : ''}" data-pg="${n}">${n}</button>`).join('');
+      $('#apager').innerHTML = l.length ? `<span class="muted">عرض ${from}–${to} من ${l.length}</span>
+        <div class="pgs"><button type="button" class="pg" data-pg="${page - 1}" ${page <= 1 ? 'disabled' : ''}>السابق</button>${nums}<button type="button" class="pg" data-pg="${page + 1}" ${page >= pages ? 'disabled' : ''}>التالي</button></div>
+        <label class="inl">لكل صفحة <select id="apsize">${[25, 50, 100, 200].map(n => `<option${n === pageSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
+      $('#apager').onclick = e => { const b = e.target.closest('[data-pg]'); if (!b || b.disabled) return; page = Number(b.dataset.pg); draw(); $('#arows').closest('.card').scrollIntoView({ block: 'start' }); };
+      const sz = $('#apsize'); if (sz) sz.onchange = () => { pageSize = Number(sz.value); page = 1; draw(); };
     };
     if (!(await load())) return;
     if (params?.get('p')) $('#ap').value = params.get('p'); // قادم من «عرض» في الإعدادات
     draw();
-    ['aq', 'ak', 'at', 'ap', 'as', 'af', 'ato'].forEach(id => { $('#' + id).oninput = draw; $('#' + id).onchange = draw; });
+    ['aq', 'ak', 'at', 'ap', 'as', 'af', 'ato'].forEach(id => { $('#' + id).oninput = () => { page = 1; draw(); }; $('#' + id).onchange = () => { page = 1; draw(); }; });
     view.onclick = e => handleRecClick(e, ctx, async () => { await load(); draw(); });
     $('#aCsv').onclick = () => downloadCSV('aid-records', ['التاريخ', 'المستفيد', 'رقم الهوية', 'الجوال', 'العنوان', 'الفئة', 'المعيل', 'هوية المعيل', 'تاريخ الدخول لمصر', 'النوع', 'المبلغ', 'العملة', 'الكمية', 'البرنامج', 'الحالة', 'سلّمها', 'رقم الإيصال', 'ملاحظات'],
       shown().map(r => { const b = ctx.benById[r.beneficiary_id] || {}; return [printDate(r.aid_date), b.full_name, b.id_number, b.phone, b.address, KINDS[b.kind], b.guardian_name, b.guardian_id_number, printDate(b.arrival_date), ctx.typeName[r.type_id], r.amount, r.currency, r.quantity, ctx.progName[r.program_id], STATUS[r.status], r.delivered_by, r.receipt_ref, r.notes]; }));
