@@ -496,18 +496,18 @@ window.AidModule = core => {
   const COLS = [
     ['full_name', 'الاسم الكامل', ['الاسم', 'الاسم الكامل', 'اسم المستفيد', 'name', 'full name']],
     ['id_number', 'رقم الهوية', ['رقم الهوية', 'الهوية', 'هوية', 'id', 'id number', 'رقم الهويه']],
-    ['kind', 'الفئة', ['الفئة', 'الفئه', 'النوع', 'kind', 'category']],
+    ['kind', 'الفئة', ['الفئة', 'الفئه', 'التصنيف', 'نوع الحالة', 'نوع المستفيد', 'kind', 'category']],
     ['gender', 'الجنس', ['الجنس', 'gender']],
     ['birth_date', 'تاريخ الميلاد', ['تاريخ الميلاد', 'الميلاد', 'birth date', 'dob']],
-    ['arrival_date', 'تاريخ الدخول لمصر', ['تاريخ الدخول لمصر', 'تاريخ الدخول', 'تاريخ دخول مصر', 'دخول مصر', 'الدخول لمصر', 'تاريخ الوصول', 'تاريخ الوصول لمصر', 'الوصول', 'arrival', 'arrival date']],
-    ['phone', 'الهاتف', ['الهاتف', 'رقم الهاتف', 'الجوال', 'جوال', 'تواصل', 'واتس', 'موبايل', 'تلفون', 'phone', 'mobile', 'whatsapp']],
-    ['address', 'العنوان', ['العنوان', 'السكن', 'address']],
-    ['guardian_name', 'المعيل', ['المعيل', 'اسم المعيل', 'يعيش مع', 'اسم الام', 'ولي الامر', 'guardian']],
-    ['guardian_id_number', 'رقم هوية المعيل', ['رقم هوية المعيل', 'هوية المعيل', 'guardian id']],
+    ['arrival_date', 'تاريخ الدخول لمصر', ['تاريخ الدخول لمصر', 'تاريخ القدوم', 'القدوم', 'تاريخ القدوم لمصر', 'تاريخ الدخول', 'تاريخ دخول مصر', 'دخول مصر', 'الدخول لمصر', 'تاريخ الوصول', 'تاريخ الوصول لمصر', 'الوصول', 'arrival', 'arrival date']],
+    ['phone', 'الهاتف', ['الهاتف', 'رقم الهاتف', 'رقم الجوال', 'رقم التواصل', 'الجوال', 'جوال', 'تواصل', 'واتس', 'موبايل', 'تلفون', 'phone', 'mobile', 'whatsapp']],
+    ['address', 'العنوان', ['العنوان', 'السكن', 'مكان السكن', 'مكان الاقامة', 'الاقامة', 'المنطقة', 'المحافظة', 'عنوان السكن', 'address']],
+    ['guardian_name', 'المعيل', ['المعيل', 'اسم المعيل', 'يعيش مع', 'اسم الام', 'اسم الأم', 'الام', 'الأم', 'ولي الامر', 'اسم ولي الامر', 'الوصي', 'اسم الوصي', 'guardian']],
+    ['guardian_id_number', 'رقم هوية المعيل', ['رقم هوية المعيل', 'هوية المعيل', 'رقم هوية الام', 'هوية الام', 'رقم هوية ولي الامر', 'هوية ولي الامر', 'guardian id']],
     ['diagnosis', 'التشخيص', ['التشخيص', 'نوع المرض', 'المرض', 'diagnosis']],
     ['case_description', 'وصف الحالة', ['وصف الحالة', 'الحالة', 'الحالة الصحية', 'حالة', 'case']],
     ['notes', 'ملاحظات', ['ملاحظات', 'notes']],
-    ['a_type', 'نوع المساعدة', ['نوع المساعدة', 'المساعدة', 'aid type']],
+    ['a_type', 'نوع المساعدة', ['نوع المساعدة', 'المساعدة', 'النوع', 'نوع الدعم', 'نوع الصرف', 'aid type']],
     ['a_amount', 'المبلغ', ['المبلغ', 'القيمة', 'قيمة', 'مبلغ', 'amount']],
     ['a_currency', 'العملة', ['العملة', 'currency']],
     ['a_quantity', 'الكمية', ['الكمية', 'quantity']],
@@ -720,6 +720,7 @@ window.AidModule = core => {
         if (i >= 0) used.add(i);
         return [k, i];
       }));
+      const unmapped = headers.filter((h, j) => String(h).trim() && !used.has(j));
       // البرنامج من الملاحظة: موجود (بنفس الاسم) أو جديد يُنشأ عند الاعتماد
       const pKey = s => normN(s).replace(/\s+/g, '');
       const progMatch = note?.programName ? ctx.progs.find(p => pKey(p.name) === pKey(note.programName)) : null;
@@ -728,7 +729,7 @@ window.AidModule = core => {
         <p class="note">${note?.programName ? `البرنامج: <b>${esc(note.programName)}</b>${progMatch ? ' (موجود)' : ' (جديد)'}` : '<span class="err">لم أجد اسم البرنامج في الملاحظة</span>'} —
           التاريخ: <b>${note?.date ? printDate(note.date) : '<span class="err">غير موجود</span>'}</b> —
           المبلغ: <b>${note?.amount != null ? money(note.amount, note.currency || '') : 'من عمود الملف'}</b> — النوع: <b>${esc(note?.typeName || '')}</b></p>
-        <details${note?.programName && note?.date ? '' : ' open'}><summary><b>مطابقة الأعمدة والإعدادات</b> <small class="muted">(${data.length} صف — عدّل ثم اضغط «إعادة الفحص»)</small></summary>
+        ${unmapped.length ? `<p class="note"><span class="err">أعمدة في الملف لم تُطابَق مع أي حقل:</span> ${unmapped.map(h => '«' + esc(h) + '»').join('، ')} — اربطها يدوياً من «مطابقة الأعمدة» إن كانت تخص العنوان أو المعيل أو تاريخ الدخول.</p>` : ''}<details${note?.programName && note?.date ? '' : ' open'}><summary><b>مطابقة الأعمدة والإعدادات</b> <small class="muted">(${data.length} صف — عدّل ثم اضغط «إعادة الفحص»)</small></summary>
         <h3 style="margin-top:12px">1. مطابقة الأعمدة</h3>
         <div class="grid3">${COLS.map(([k, ar]) => `<label>${ar}${k === 'full_name' ? ' *' : ''}<select data-map="${k}"><option value="-1">— لا يوجد —</option>${headers.map((h, i) => `<option value="${i}" ${guess[k] === i ? 'selected' : ''}>${esc(h || `عمود ${i + 1}`)}</option>`).join('')}</select></label>`).join('')}</div>
         <h3 style="margin-top:16px">2. الإعدادات</h3><div class="grid3">
