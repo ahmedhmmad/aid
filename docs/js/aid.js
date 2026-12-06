@@ -494,7 +494,7 @@ window.AidModule = core => {
 
   /* ============================== الاستيراد من Excel ============================== */
   const COLS = [
-    ['full_name', 'الاسم الكامل', ['الاسم', 'الاسم الكامل', 'اسم المستفيد', 'اسم اليتيم', 'اسم', 'name', 'full name']],
+    ['full_name', 'الاسم الكامل', ['الاسم', 'الاسم الكامل', 'اسم المستفيد', 'name', 'full name']],
     ['id_number', 'رقم الهوية', ['رقم الهوية', 'الهوية', 'هوية', 'id', 'id number', 'رقم الهويه']],
     ['kind', 'الفئة', ['الفئة', 'الفئه', 'النوع', 'kind', 'category']],
     ['gender', 'الجنس', ['الجنس', 'gender']],
@@ -700,7 +700,19 @@ window.AidModule = core => {
     function mapStep(fileName, headers, data, rowNos, note) {
       const nh = h => normN(h).toLowerCase();
       const used = new Set();
+      // عمود اسم المستفيد: الاسم العام أولاً («الاسم»، «الاسم رباعي»، «اسم المستفيد»…)، ثم اسم شخص محدد
+      // («اسم اليتيم»، «اسم المريض»، «اسم رب الأسرة»…) فقط إن لم يوجد عمود اسم عام. أسماء الأم/الأب/المعيل لا تُعدّ اسم المستفيد
+      const notBen = h => /(معيل|الام|الاب|والد|ولي|المشروع|البرنامج|المسلم|المستلم بالنيابه|الموظف)/.test(h);
+      const generic = h => /^(الاسم|اسم)(\s|$)/.test(h) && !/^اسم\s+\S/.test(h.replace(/^اسم\s+(المستفيد|المستفيده|رباعي|رباعيا|كامل|الكامل|الثلاثي|الرباعي)\b/, 'الاسم'));
+      const nameCol = (() => {
+        const H = headers.map(nh);
+        let i = H.findIndex(h => h && !notBen(h) && generic(h));
+        if (i < 0) i = H.findIndex(h => h && !notBen(h) && /(^|\s)(الاسم|اسم)(\s|$)/.test(h) && !/(صوره|رابط|توقيع)/.test(h));
+        return i;
+      })();
+      if (nameCol >= 0) used.add(nameCol);
       const guess = Object.fromEntries(COLS.map(([k, , al]) => {
+        if (k === 'full_name') return [k, nameCol];
         let i = headers.findIndex((h, j) => !used.has(j) && al.some(a => nh(a) === nh(h)));
         // مطابقة جزئية: «الاسم رباعي»، «رقم الجوال»، «قيمة المساعدة»…
         if (i < 0) i = headers.findIndex((h, j) => !used.has(j) && nh(h) && !/(صوره|رابط|توقيع)/.test(nh(h)) && al.some(a => nh(a).length > 2 && nh(h).includes(nh(a))) &&
