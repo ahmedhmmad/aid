@@ -494,21 +494,21 @@ window.AidModule = core => {
 
   /* ============================== الاستيراد من Excel ============================== */
   const COLS = [
-    ['full_name', 'الاسم الكامل', ['الاسم', 'الاسم الكامل', 'اسم المستفيد', 'name', 'full name']],
+    ['full_name', 'الاسم الكامل', ['الاسم', 'الاسم الكامل', 'اسم المستفيد', 'اسم اليتيم', 'اسم', 'name', 'full name']],
     ['id_number', 'رقم الهوية', ['رقم الهوية', 'الهوية', 'هوية', 'id', 'id number', 'رقم الهويه']],
     ['kind', 'الفئة', ['الفئة', 'الفئه', 'النوع', 'kind', 'category']],
     ['gender', 'الجنس', ['الجنس', 'gender']],
     ['birth_date', 'تاريخ الميلاد', ['تاريخ الميلاد', 'الميلاد', 'birth date', 'dob']],
-    ['arrival_date', 'تاريخ الدخول لمصر', ['تاريخ الدخول لمصر', 'تاريخ الدخول', 'الدخول لمصر', 'تاريخ الوصول', 'تاريخ الوصول لمصر', 'الوصول', 'arrival', 'arrival date']],
-    ['phone', 'الهاتف', ['الهاتف', 'رقم الهاتف', 'الجوال', 'phone', 'mobile']],
+    ['arrival_date', 'تاريخ الدخول لمصر', ['تاريخ الدخول لمصر', 'تاريخ الدخول', 'تاريخ دخول مصر', 'دخول مصر', 'الدخول لمصر', 'تاريخ الوصول', 'تاريخ الوصول لمصر', 'الوصول', 'arrival', 'arrival date']],
+    ['phone', 'الهاتف', ['الهاتف', 'رقم الهاتف', 'الجوال', 'جوال', 'تواصل', 'واتس', 'موبايل', 'تلفون', 'phone', 'mobile', 'whatsapp']],
     ['address', 'العنوان', ['العنوان', 'السكن', 'address']],
-    ['guardian_name', 'المعيل', ['المعيل', 'اسم المعيل', 'يعيش مع', 'guardian']],
+    ['guardian_name', 'المعيل', ['المعيل', 'اسم المعيل', 'يعيش مع', 'اسم الام', 'ولي الامر', 'guardian']],
     ['guardian_id_number', 'رقم هوية المعيل', ['رقم هوية المعيل', 'هوية المعيل', 'guardian id']],
     ['diagnosis', 'التشخيص', ['التشخيص', 'نوع المرض', 'المرض', 'diagnosis']],
-    ['case_description', 'وصف الحالة', ['وصف الحالة', 'الحالة', 'الحالة الصحية', 'case']],
+    ['case_description', 'وصف الحالة', ['وصف الحالة', 'الحالة', 'الحالة الصحية', 'حالة', 'case']],
     ['notes', 'ملاحظات', ['ملاحظات', 'notes']],
     ['a_type', 'نوع المساعدة', ['نوع المساعدة', 'المساعدة', 'aid type']],
-    ['a_amount', 'المبلغ', ['المبلغ', 'القيمة', 'amount']],
+    ['a_amount', 'المبلغ', ['المبلغ', 'القيمة', 'قيمة', 'مبلغ', 'amount']],
     ['a_currency', 'العملة', ['العملة', 'currency']],
     ['a_quantity', 'الكمية', ['الكمية', 'quantity']],
     ['a_date', 'تاريخ المساعدة', ['تاريخ المساعدة', 'تاريخ الصرف', 'التاريخ', 'aid date', 'date']],
@@ -522,11 +522,104 @@ window.AidModule = core => {
     return window.dmyToIso(s);
   };
 
+  /* ---------- قراءة الملاحظة: اسم البرنامج + التاريخ + المبلغ والعملة + نوع المساعدة ---------- */
+  const CUR_RE = [[/(\$|usd|دولار)/i, 'USD'], [/(₪|nis|ils|شيكل|شيقل)/i, 'ILS'], [/(€|eur|يورو)/i, 'EUR'], [/(jod|دينار)/i, 'JOD'], [/(egp|جنيه|جنية|ج\.م)/i, 'EGP']];
+  const CUR_SRC = '(?:\\$|usd|دولار[اتا]*|₪|nis|ils|شيكل|شيقل|€|eur|يورو|jod|دينار|egp|جنيه|جنية|ج\\.م)';
+  const curOf = s => (CUR_RE.find(([re]) => re.test(s)) || [])[1] || null;
+  const TYPE_HINTS = [[/(طرد|طرود|غذائي|غذائية|سلة|سلال)/, 'طرد غذائي'], [/(كسوة|كسوه|ملابس)/, 'ملابس'], [/(حقيبة|حقائب|مدرسي|قرطاسية)/, 'حقيبة مدرسية'],
+    [/(علاج|دواء|ادوية|أدوية)/, 'علاج / دواء'], [/(قسيمة|قسائم|كوبون|فاوتشر)/, 'قسيمة شرائية']];
+  function parseNote(text) {
+    let s = arDigits(text || '').replace(/[‎‏]/g, '').trim();
+    let date = null;
+    const dm = s.match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})/);
+    if (dm) { date = window.dmyToIso(`${dm[1]}/${dm[2]}/${dm[3]}`); s = s.replace(dm[0], ' '); }
+    const iso = !date && s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) { date = iso[0]; s = s.replace(iso[0], ' '); }
+    // «20 نوفمبر 2026» أو «20 - نوفمبر» (بلا سنة = السنة الحالية)
+    const MONTHS = { يناير: 1, كانون: 1, فبراير: 2, شباط: 2, مارس: 3, اذار: 3, آذار: 3, ابريل: 4, أبريل: 4, نيسان: 4, مايو: 5, ايار: 5, أيار: 5, يونيو: 6, يونيه: 6, حزيران: 6,
+      يوليو: 7, يوليه: 7, تموز: 7, اغسطس: 8, أغسطس: 8, آب: 8, سبتمبر: 9, ايلول: 9, أيلول: 9, اكتوبر: 10, أكتوبر: 10, نوفمبر: 11, ديسمبر: 12 };
+    const mm = !date && s.match(new RegExp(`(\\d{1,2})\\s*[-–]?\\s*(${Object.keys(MONTHS).join('|')})(?:\\s*[-–,]?\\s*(\\d{4}))?`));
+    if (mm) { date = window.dmyToIso(`${mm[1]}/${MONTHS[mm[2]]}/${mm[3] || new Date().getFullYear()}`); s = s.replace(mm[0], ' '); }
+    let amount = null, currency = null;
+    const withCur = [...s.matchAll(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${CUR_SRC})|(\\$|€|₪)\\s*(\\d+(?:[.,]\\d+)?)`, 'gi'))].pop();
+    if (withCur) { amount = Number((withCur[1] ?? withCur[4]).replace(',', '.')); currency = curOf(withCur[2] ?? withCur[3] ?? ''); s = s.replace(withCur[0], ' '); }
+    else {
+      const lab = s.match(/(?:المبلغ|مبلغ|القيمة|قيمة المساعدة|قيمة)\s*[:：-]?\s*(\d+(?:\.\d+)?)/);
+      if (lab) { amount = Number(lab[1]); s = s.replace(lab[0], ' '); }
+    }
+    s = s.replace(/(?:قيمة المساعدة|المبلغ|مبلغ|القيمة|قيمة|للفرد|لكل فرد|لكل مستفيد|التاريخ|بتاريخ)\s*[:：-]?/g, ' ');
+    const name = s.replace(/^\s*كشف\s+(?:توزيع\s+)?(?:اسماء\s+|أسماء\s+)?/, '').replace(/^\s*(?:اسم\s*)?(?:المشروع|مشروع|البرنامج|الدفعة)\s*[:：-]\s*/m, '').replace(/[\n|،,:]+/g, ' ').replace(/\s*[-–—]\s*$/, '').replace(/\s+/g, ' ').trim();
+    const typeName = (TYPE_HINTS.find(([re]) => re.test(text || '')) || [])[1] || 'نقدية';
+    const kind = /(يتيم|ايتام|أيتام|كسوة الايتام|كسوة الأيتام)/.test(text || '') ? 'orphan' : /(ارمل|أرمل|ارامل|أرامل)/.test(text || '') ? 'widow' : 'individual';
+    return { programName: name, date, amount, currency, typeName, kind };
+  }
+
+  /* ---------- قراءة ملف Word: الجداول صفاً صفاً + النص الذي قبل أول جدول (عنوان الكشف) ---------- */
+  async function readDocx(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let e = u8.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('ليس ملف Word صالحاً (docx)');
+    let p = dv.getUint32(e + 16, true);
+    const n = dv.getUint16(e + 10, true);
+    let xml = null;
+    for (let i = 0; i < n; i++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.slice(p + 46, p + 46 + nl));
+      if (name === 'word/document.xml') {
+        const ds = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+        const data = u8.slice(ds, ds + csize);
+        const raw = method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+        xml = new TextDecoder().decode(raw);
+        break;
+      }
+      p += 46 + nl + xl + cl;
+    }
+    if (!xml) throw new Error('لم أجد محتوى المستند داخل ملف Word');
+    const unesc = t => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    const textOf = frag => unesc((frag.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [frag]).map(q => (q.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join('')).join(' ')).replace(/\s+/g, ' ').trim();
+    const body = xml.slice(xml.indexOf('<w:body>'));
+    const first = body.indexOf('<w:tbl>');
+    const title = textOf(first > 0 ? body.slice(0, first) : '');
+    const rows = [];
+    for (const tbl of body.match(/<w:tbl>[\s\S]*?<\/w:tbl>/g) || []) {
+      for (const tr of tbl.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || []) rows.push((tr.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []).map(textOf));
+    }
+    return { rows, title };
+  }
+
+  // رقم جوال مصري سقط منه الصفر الأول (1xxxxxxxxx) يُصحَّح إلى 01xxxxxxxxx
+  const egPhone = v => { if (!v) return null; const d = digitsOf(v); return /^1[0125]\d{8}$/.test(d) ? '0' + d : String(v).trim(); };
+
+  // صفوف أي ملف (Excel / CSV / Word) + عنوانه إن وُجد
+  async function readFileRows(file) {
+    const buf = await file.arrayBuffer();
+    if (/\.docx$/i.test(file.name)) return readDocx(buf);
+    if (/\.doc$/i.test(file.name)) throw new Error('صيغة doc القديمة غير مدعومة: افتح الملف في Word واحفظه باسم docx');
+    const wb = window.XLSX.read(buf, { cellDates: true });
+    const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
+    return { rows, title: '' };
+  }
+
+  // صف العناوين: أول صف (من أول 15) فيه عمود اسم المستفيد. ما قبله عنوان الكشف
+  function splitHeader(rows) {
+    const isName = c => { const h = normN(c); return /(^|\s)(الاسم|اسم)(\s|$)/.test(h) && !/(معيل|الام|الاب|والد|المشروع|البرنامج)/.test(h); };
+    const hi = rows.slice(0, 15).findIndex(r => r.some(isName));
+    if (hi < 0) return null;
+    const title = rows.slice(0, hi).map(r => r.filter(c => String(c).trim()).join(' ')).join(' ').trim();
+    return { headers: rows[hi].map(h => String(h ?? '').trim()), data: rows.slice(hi + 1), headerRow: hi + 1, title };
+  }
+
   async function importView() {
-    view.innerHTML = `<div class="page-head"><div><h2>استيراد مستفيدين من Excel</h2><p>ارفع ملف ‎.xlsx‎ أو ‎.csv‎، طابق الأعمدة، راجع المعاينة ثم اعتمد. يمكن تسجيل مساعدة لكل صف في نفس الدفعة.</p></div>
+    view.innerHTML = `<div class="page-head"><div><h2>استيراد كشف مساعدات</h2><p>اكتب ملاحظة الكشف (اسم المشروع والتاريخ والمبلغ)، وارفع ملف Excel أو Word. يُقرأ الملف ويظهر تقرير الفحص قبل أي حفظ.</p></div>
       <div class="cta" style="margin:0"><button class="btn ghost" id="tpl">⬇ تنزيل قالب Excel</button></div></div>
-      <div class="card"><div class="cta" style="margin:0"><button class="btn" id="pick">اختيار الملف…</button><span id="fname" class="muted"></span></div>
-        <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></div>
+      <div class="card"><div class="grid2">
+        <label class="span2">ملاحظة الكشف<textarea id="note" rows="2" placeholder="مثال: مساعدة بتر 4/11/2026 — 6500 جنيه للفرد&#10;أو: كسوة الأيتام 20 نوفمبر 2026 2500 جنيه"></textarea>
+          <small class="muted">إن تُركت فارغة يُقرأ عنوان الكشف من أعلى الملف.</small></label>
+        <div class="span2 cta" style="margin:0"><button class="btn" id="pick">📎 اختيار ملف Excel أو Word…</button><span id="fname" class="muted"></span></div>
+      </div><input type="file" id="file" accept=".xlsx,.xls,.csv,.docx" hidden></div>
+      <div id="report"></div>
       <div id="step2"></div>
       <div class="card" style="margin-top:18px"><h3>دفعات الاستيراد السابقة</h3><div id="batches"><p class="empty">جارِ التحميل…</p></div></div>`;
     let ctx;
@@ -576,34 +669,76 @@ window.AidModule = core => {
       window.XLSX.writeFile(wb, 'beneficiaries-template.xlsx');
     };
     $('#pick').onclick = () => $('#file').click();
+    // صفوف فارغة داخل الكشف وصف المجموع: تُسجَّل في التقرير ولا تُستورد
+    let emptyRows = [], totalRows = [], fileTitle = '';
     $('#file').onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
+      e.target.value = '';
+      $('#fname').textContent = 'جارِ قراءة ' + file.name + '…';
+      $('#step2').innerHTML = ''; $('#report').innerHTML = '';
+      let read;
+      try { read = await readFileRows(file); } catch (err) { $('#fname').textContent = ''; return toast('تعذّر قراءة الملف: ' + err.message, 'err'); }
       $('#fname').textContent = file.name;
-      let rows;
-      try {
-        const wb = window.XLSX.read(await file.arrayBuffer(), { cellDates: true });
-        rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
-      } catch (err) { return toast('تعذّر قراءة الملف: ' + err.message, 'err'); }
-      rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
-      if (rows.length < 2) return toast('الملف فارغ أو بلا صفوف بيانات', 'err');
-      mapStep(file.name, rows[0].map(h => String(h).trim()), rows.slice(1));
+      const sp = splitHeader(read.rows);
+      if (!sp) return toast('لم أجد صف العناوين (عمود «الاسم») في أول 15 صفاً من الملف', 'err');
+      fileTitle = [read.title, sp.title].filter(Boolean).join(' ');
+      const blank = r => !r.some(c => String(c ?? '').trim() !== '');
+      let last = sp.data.length - 1; while (last >= 0 && blank(sp.data[last])) last--;
+      emptyRows = []; totalRows = [];
+      const data = [], rowNos = [];
+      sp.data.slice(0, last + 1).forEach((r, i) => {
+        const no = sp.headerRow + i + 1;
+        if (blank(r)) return emptyRows.push(no);
+        if (r.some(c => /^(المجموع|الإجمالي|الاجمالي|المجموع الكلي)$/.test(String(c).trim()))) return totalRows.push(no);
+        data.push(r); rowNos.push(no);
+      });
+      if (!data.length) return toast('لا توجد صفوف بيانات تحت صف العناوين', 'err');
+      const note = parseNote($('#note').value.trim() || fileTitle);
+      mapStep(file.name, sp.headers, data, rowNos, note);
     };
 
-    function mapStep(fileName, headers, data) {
-      const guess = Object.fromEntries(COLS.map(([k, , al]) => { const i = headers.findIndex(h => al.some(a => normN(a).toLowerCase() === normN(h).toLowerCase())); return [k, i]; }));
-      $('#step2').innerHTML = `<div class="card" style="margin-top:18px"><h3>1. مطابقة الأعمدة <small class="muted">(${data.length} صف)</small></h3>
+    function mapStep(fileName, headers, data, rowNos, note) {
+      const nh = h => normN(h).toLowerCase();
+      const used = new Set();
+      const guess = Object.fromEntries(COLS.map(([k, , al]) => {
+        let i = headers.findIndex((h, j) => !used.has(j) && al.some(a => nh(a) === nh(h)));
+        // مطابقة جزئية: «الاسم رباعي»، «رقم الجوال»، «قيمة المساعدة»…
+        if (i < 0) i = headers.findIndex((h, j) => !used.has(j) && nh(h) && !/(صوره|رابط|توقيع)/.test(nh(h)) && al.some(a => nh(a).length > 2 && nh(h).includes(nh(a))) &&
+          !(k === 'full_name' && /(معيل|الام|الاب|والد)/.test(nh(h))) && !(k === 'id_number' && /معيل/.test(nh(h))) && !(k === 'a_type' && /(قيمه|مبلغ)/.test(nh(h))) && !(k === 'kind' && /مساعد/.test(nh(h))) && !(k === 'diagnosis' && /(وصف|حاله)/.test(nh(h))));
+        if (i >= 0) used.add(i);
+        return [k, i];
+      }));
+      // البرنامج من الملاحظة: موجود (بنفس الاسم) أو جديد يُنشأ عند الاعتماد
+      const pKey = s => normN(s).replace(/\s+/g, '');
+      const progMatch = note?.programName ? ctx.progs.find(p => pKey(p.name) === pKey(note.programName)) : null;
+      const pendingOpt = note?.programName && !progMatch ? `<option value="__pending" selected>➕ جديد: ${esc(note.programName)}</option>` : '';
+      $('#step2').innerHTML = `<div class="card" style="margin-top:18px"><h3>من الملاحظة</h3>
+        <p class="note">${note?.programName ? `البرنامج: <b>${esc(note.programName)}</b>${progMatch ? ' (موجود)' : ' (جديد)'}` : '<span class="err">لم أجد اسم البرنامج في الملاحظة</span>'} —
+          التاريخ: <b>${note?.date ? printDate(note.date) : '<span class="err">غير موجود</span>'}</b> —
+          المبلغ: <b>${note?.amount != null ? money(note.amount, note.currency || '') : 'من عمود الملف'}</b> — النوع: <b>${esc(note?.typeName || '')}</b></p>
+        <details${note?.programName && note?.date ? '' : ' open'}><summary><b>مطابقة الأعمدة والإعدادات</b> <small class="muted">(${data.length} صف — عدّل ثم اضغط «إعادة الفحص»)</small></summary>
+        <h3 style="margin-top:12px">1. مطابقة الأعمدة</h3>
         <div class="grid3">${COLS.map(([k, ar]) => `<label>${ar}${k === 'full_name' ? ' *' : ''}<select data-map="${k}"><option value="-1">— لا يوجد —</option>${headers.map((h, i) => `<option value="${i}" ${guess[k] === i ? 'selected' : ''}>${esc(h || `عمود ${i + 1}`)}</option>`).join('')}</select></label>`).join('')}</div>
         <h3 style="margin-top:16px">2. الإعدادات</h3><div class="grid3">
-          <label>الفئة الافتراضية (إن لم يوجد عمود)<select id="defKind">${opt(Object.fromEntries(Object.entries(KINDS).filter(([k]) => k !== 'orphan')), 'individual')}</select></label>
-          <label>البرنامج / الدفعة<select id="impProg"><option value="">— بدون —</option>${ctx.progs.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}<option value="__new">+ برنامج جديد…</option></select></label>
+          <label>الفئة الافتراضية (إن لم يوجد عمود)<select id="defKind">${opt(KINDS, note?.kind || 'individual')}</select></label>
+          <label>البرنامج / الدفعة<select id="impProg">${pendingOpt}<option value="">— بدون —</option>${ctx.progs.map(p => `<option value="${p.id}" ${progMatch?.id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">+ برنامج جديد…</option></select></label>
           <label>نوع المساعدة الافتراضي<select id="defType"><option value="">— لا تُسجَّل مساعدات —</option>${ctx.types.map(t => `<option value="${t.id}">${esc(t.name_ar)}</option>`).join('')}</select></label>
           <label>المبلغ الافتراضي<input id="defAmt" type="number" step="any" min="0"></label>
           <label>العملة الافتراضية<select id="defCur">${CURRENCIES.map(c => `<option>${c}</option>`).join('')}</select></label>
           <label>تاريخ المساعدة الافتراضي<input id="defDate" type="date" value="${today()}"></label>
           <label class="chk span3"><input type="checkbox" id="updEx"> تحديث بيانات المستفيدين الموجودين مسبقاً (المطابَقين برقم الهوية)</label>
         </div>
-        <div class="cta"><button class="btn" id="prev">معاينة</button></div></div><div id="step3"></div>`;
+        <div class="cta"><button class="btn" id="prev">إعادة الفحص</button></div></details></div><div id="step3"></div>`;
       window.initDates($('#step2'));
+      // القيم من الملاحظة
+      if (note) {
+        const t = ctx.types.find(x => x.name_ar === note.typeName); if (t) $('#defType').value = t.id;
+        if (note.amount != null) $('#defAmt').value = note.amount;
+        if (note.currency) $('#defCur').value = note.currency;
+        if (note.date) $('#defDate').value = note.date;
+      }
+      $('#impProg').dataset.pendingName = progMatch ? '' : (note?.programName || '');
+      $('#impProg').dataset.pendingDate = note?.date || '';
       $('#impProg').onchange = async () => {
         if ($('#impProg').value !== '__new') return;
         const name = prompt('اسم البرنامج / الدفعة الجديدة:');
@@ -613,10 +748,11 @@ window.AidModule = core => {
         ctx.progs.unshift(p); ctx.progName[p.id] = p.name;
         $('#impProg').insertAdjacentHTML('afterbegin', `<option value="${p.id}">${esc(p.name)}</option>`); $('#impProg').value = p.id;
       };
-      $('#prev').onclick = () => preview(fileName, data);
+      $('#prev').onclick = () => preview(fileName, data, rowNos);
+      preview(fileName, data, rowNos);
     }
 
-    function preview(fileName, data) {
+    async function preview(fileName, data, rowNos) {
       const map = Object.fromEntries($$('[data-map]').map(s => [s.dataset.map, Number(s.value)]));
       if (map.full_name < 0) return toast('اختر عمود الاسم', 'err');
       const typeByName = Object.fromEntries(ctx.types.map(t => [normN(t.name_ar), t.id]));
@@ -625,6 +761,15 @@ window.AidModule = core => {
       const orphByName = new Map();
       ctx.bens.filter(b => b.kind === 'orphan').forEach(b => { const k = nameKey(b.full_name); orphByName.set(k, [...(orphByName.get(k) || []), b]); });
       const seen = new Map();
+      // من استلم مساعدة في البرنامج المختار مسبقاً (لمنع تكرار الكشف نفسه)
+      const progSel = $('#impProg').value, gotAid = new Set();
+      if (progSel && !progSel.startsWith('__')) {
+        for (let from = 0; ; from += 1000) {
+          const { data: ar } = await sb.from('aid_records').select('beneficiary_id').eq('program_id', progSel).range(from, from + 999);
+          (ar || []).forEach(x => gotAid.add(x.beneficiary_id));
+          if (!ar || ar.length < 1000) break;
+        }
+      }
       const get =(r, k) => (map[k] >= 0 ? r[map[k]] : '');
       const str = v => { const s = String(v ?? '').trim(); return s === '' ? null : s; };
       const def = { kind: $('#defKind').value, type: $('#defType').value || null, amt: $('#defAmt').value, cur: $('#defCur').value, date: $('#defDate').value };
@@ -634,7 +779,7 @@ window.AidModule = core => {
         let idn = str(get(r, 'id_number')); if (idn) idn = digitsOf(idn) || idn;
         if (!name) errs.push('الاسم فارغ');
         else if (nameParts(name) < 4) warns.push('الاسم ليس رباعياً');
-        if (idn) { const c = checkId(idn); if (c) warns.push(c.msg); if (seen.has(idn)) errs.push(`الهوية مكرَّرة في الملف (صف ${seen.get(idn) + 2})`); else seen.set(idn, i); }
+        if (idn) { const c = checkId(idn); if (c) warns.push(c.msg); if (seen.has(idn)) errs.push(`الهوية مكرَّرة في الملف (صف ${rowNos[seen.get(idn)]})`); else seen.set(idn, i); }
         const kindRaw = str(get(r, 'kind'));
         const kind = kindRaw ? KIND_IN()[normN(kindRaw)] || KIND_IN()[kindRaw.toLowerCase()] : def.kind;
         if (kindRaw && !kind) warns.push(`فئة غير معروفة «${kindRaw}» ➜ ${KINDS[def.kind]}`);
@@ -642,7 +787,7 @@ window.AidModule = core => {
         const gender = /^(ذكر|male|m)$/i.test(g) ? 'male' : /^(انثي|female|f)$/i.test(g) ? 'female' : null;
         const bdRaw = get(r, 'birth_date'); const birth = toIso(bdRaw); if (bdRaw !== '' && !birth) warns.push('تاريخ ميلاد غير مفهوم');
         const arRaw = get(r, 'arrival_date'); const arrival = toIso(arRaw); if (arRaw !== '' && !arrival) warns.push('تاريخ دخول مصر غير مفهوم');
-        const ben = { full_name: name, id_number: idn, kind: kind || def.kind, gender, birth_date: birth, arrival_date: arrival, phone: str(get(r, 'phone')), address: str(get(r, 'address')),
+        const ben = { full_name: name, id_number: idn, kind: kind || def.kind, gender, birth_date: birth, arrival_date: arrival, phone: egPhone(str(get(r, 'phone'))), address: str(get(r, 'address')),
           guardian_name: str(get(r, 'guardian_name')), guardian_id_number: digitsOf(get(r, 'guardian_id_number')) || null,
           diagnosis: str(get(r, 'diagnosis')), case_description: str(get(r, 'case_description')), notes: str(get(r, 'notes')) };
         // ملاحظات مركّبة («… | تاريخ دخول مصر: … | التشخيص: … | الحالة: …») تُفصل إلى حقولها
@@ -671,12 +816,14 @@ window.AidModule = core => {
           const amt = amtRaw == null ? null : Number(arDigits(amtRaw).replace(/[^\d.]/g, ''));
           if (amtRaw != null && isNaN(amt)) errs.push('مبلغ غير صحيح');
           const q = str(get(r, 'a_quantity'));
-          aid = { type_id: type, amount: amt, quantity: q == null ? null : Number(q), currency: (str(get(r, 'a_currency')) || def.cur).toUpperCase(), aid_date: ad, status: ad && ad > today() ? 'planned' : 'delivered' };
+          aid = { type_id: type, amount: amt, quantity: q == null ? null : Number(q), currency: (curOf(str(get(r, 'a_currency')) || '') || curOf(String(amtRaw ?? '')) || str(get(r, 'a_currency')) || def.cur).toUpperCase(), aid_date: ad, status: ad && ad > today() ? 'planned' : 'delivered' };
         }
-        return { row: i + 2, ben, existing, aid, errs, warns };
+        if (aid && existing && gotAid.has(existing.id)) errs.push('استلم مساعدة في هذا البرنامج من قبل');
+        return { row: rowNos[i], ben, existing, aid, errs, warns, idBad: idn ? checkId(idn) : null };
       });
       const n = { new: items.filter(x => !x.errs.length && !x.existing).length, ex: items.filter(x => !x.errs.length && x.existing).length, err: items.filter(x => x.errs.length).length, aid: items.filter(x => !x.errs.length && x.aid).length };
       const upd = $('#updEx').checked;
+      renderReport(items);
       $('#step3').innerHTML = `<div class="card" style="margin-top:18px"><h3>3. المعاينة</h3>
         <div class="chips-row" style="margin-bottom:10px"><span class="chip">جديد ${n.new}</span><span class="chip">موجود مسبقاً ${n.ex}${upd ? ' (سيُحدَّث)' : ' (لن يُعدَّل)'}</span><span class="chip">${n.err} خطأ (سيُتجاهَل)</span><span class="chip">مساعدات ستُسجَّل ${n.aid}</span></div>
         <div class="table-wrap" style="max-height:480px"><table class="list"><thead><tr><th>صف</th><th>الحالة</th><th>الاسم</th><th>رقم الهوية</th><th>الفئة</th><th>المعيل</th><th>المساعدة</th><th>ملاحظات</th></tr></thead><tbody>
@@ -690,10 +837,46 @@ window.AidModule = core => {
       $('#commit').onclick = () => commit(fileName, items.filter(x => !x.errs.length), upd, items.length);
     }
 
+    // تقرير الفحص: قبل أي حفظ
+    function renderReport(items) {
+      const nk = s => normN(s).replace(/\s+/g, '');
+      const byName = {};
+      items.forEach(x => { if (x.ben.full_name) (byName[nk(x.ben.full_name)] ||= []).push(x); });
+      const sections = [
+        ['err', 'هويات خاطئة', items.filter(x => x.idBad).map(x => `صف ${x.row}: ${esc(x.ben.full_name || '—')} — ${esc(x.idBad.msg)}${x.idBad.suggest ? ` <small>(المقترح <b dir="ltr">${x.idBad.suggest}</b>)</small>` : ''}`)],
+        ['err', 'هويات مكرَّرة في الملف', items.filter(x => x.errs.some(t => t.startsWith('الهوية مكرَّرة'))).map(x => `صف ${x.row}: ${esc(x.ben.full_name || '—')} — <span dir="ltr">${esc(x.ben.id_number)}</span> ${esc(x.errs.find(t => t.startsWith('الهوية مكرَّرة')).replace('الهوية مكرَّرة في الملف', 'مكرر مع'))}`)],
+        ['warn', 'أسماء مكرَّرة في الملف', Object.values(byName).filter(l => l.length > 1).map(l => `${esc(l[0].ben.full_name)} — الصفوف ${l.map(x => x.row).join('، ')}`)],
+        ['err', 'استلموا في هذا البرنامج من قبل (لن تُكرَّر مساعدتهم)', items.filter(x => x.errs.includes('استلم مساعدة في هذا البرنامج من قبل')).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
+        ['warn', 'أسماء غير رباعية', items.filter(x => x.warns.includes('الاسم ليس رباعياً')).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
+        ['err', 'صفوف بلا اسم (لن تُستورد)', items.filter(x => !x.ben.full_name).map(x => `صف ${x.row}${x.ben.id_number ? ` — هوية <span dir="ltr">${esc(x.ben.id_number)}</span>` : ''}`)],
+        ['warn', 'صفوف فارغة داخل الكشف', emptyRows.length ? [`الصفوف ${emptyRows.join('، ')}`] : []],
+        ['warn', 'بلا رقم هوية', items.filter(x => x.ben.full_name && !x.ben.id_number).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}${x.existing ? ' <small>(طُوبق بالاسم)</small>' : ''}`)],
+        ['warn', 'بلا رقم جوال', items.filter(x => x.ben.full_name && !x.ben.phone).map(x => `صف ${x.row}: ${esc(x.ben.full_name)}`)],
+        ['err', 'أخطاء أخرى', items.filter(x => x.errs.some(t => !t.startsWith('الهوية مكرَّرة') && t !== 'الاسم فارغ' && t !== 'استلم مساعدة في هذا البرنامج من قبل')).map(x => `صف ${x.row}: ${esc(x.ben.full_name || '—')} — ${x.errs.map(esc).join('، ')}`)],
+      ];
+      const ok = items.filter(x => !x.errs.length).length;
+      $('#report').innerHTML = `<div class="card" style="margin-top:18px"><h3>تقرير الفحص <small class="muted">${items.length} صف${totalRows.length ? ` (وتُجوهل صف المجموع ${totalRows.join('، ')})` : ''}</small></h3>
+        <div class="chips-row" style="margin-bottom:12px"><span class="chip">صالح للاستيراد ${ok}</span><span class="chip">موجودون مسبقاً ${items.filter(x => !x.errs.length && x.existing).length}</span><span class="chip">جدد ${items.filter(x => !x.errs.length && !x.existing).length}</span><span class="chip">سيُتجاهَل ${items.length - ok}</span></div>
+        ${sections.map(([sev, title, list]) => `<details class="rep ${list.length ? sev : 'clean'}"${list.length && sev === 'err' ? ' open' : ''}><summary><span class="tag ${list.length ? (sev === 'err' ? 'off' : 'warn') : 'ok'}">${list.length || '✔'}</span> ${title}</summary>${list.length ? `<ul>${list.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}</details>`).join('')}
+        <p class="note">الأخطاء (بالأحمر) تُستبعد عند الاعتماد، والملاحظات (بالأصفر) تُستورد كما هي. صحّح الملف وأعد رفعه إن أردت.</p></div>`;
+      $('#report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     async function commit(fileName, items, upd, total) {
+      const pending = $('#impProg').value === '__pending' ? $('#impProg').dataset.pendingName : '';
+      if (pending && !confirm(`اعتماد استيراد ${items.length} صف ضمن برنامج جديد «${pending}»؟`)) return;
+      // برنامج جديد من الملاحظة: يُنشأ بعد التأكيد (أو يُستخدم إن وُجد بنفس الاسم)
+      if (pending) {
+        const name = pending;
+        let { data: p, error } = await sb.from('aid_programs').insert({ name, start_date: $('#impProg').dataset.pendingDate || null, end_date: $('#impProg').dataset.pendingDate || null }).select().single();
+        if (error?.code === '23505') ({ data: p, error } = await sb.from('aid_programs').select().eq('name', name).single());
+        if (error) return toast('تعذّر إنشاء البرنامج: ' + error.message, 'err');
+        ctx.progs.unshift(p); ctx.progName[p.id] = p.name;
+        $('#impProg').insertAdjacentHTML('afterbegin', `<option value="${p.id}">${esc(p.name)}</option>`); $('#impProg').value = p.id;
+      }
       const prog = $('#impProg').value && $('#impProg').value !== '__new' ? $('#impProg').value : null;
       if (!prog && items.some(x => x.aid) && !confirm('⚠ لم تختر برنامجاً / دفعة، فستُسجَّل المساعدات بدون برنامج.\nللاختيار اضغط «إلغاء» واختر من خانة «البرنامج / الدفعة».\n\nالمتابعة بدون برنامج؟')) return;
-      if (!confirm(`اعتماد استيراد ${items.length} صف${prog ? ` ضمن «${ctx.progName[prog]}»` : ''}؟`)) return;
+      if (!pending && !confirm(`اعتماد استيراد ${items.length} صف${prog ? ` ضمن «${ctx.progName[prog]}»` : ''}؟`)) return;
       const btn = $('#commit'), m = $('#impMsg'); btn.disabled = true; m.className = 'msg'; m.textContent = 'جارِ الاستيراد…';
       const batchId = crypto.randomUUID();
       const counts = { rows_new: 0, rows_updated: 0, aid_created: 0 };
