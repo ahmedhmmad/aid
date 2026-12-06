@@ -529,9 +529,10 @@ window.AidModule = core => {
   const toIso = v => {
     if (v == null || v === '') return null;
     if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-    const s = normN(String(v)).replace(/[.\-\s]/g, '/');
+    const s = normN(String(v)).replace(/[.\-\s\\]/g, '/');
     if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s)) { const [y, m, d] = s.split('/'); return window.dmyToIso(`${d}/${m}/${y}`); }
-    return window.dmyToIso(s);
+    // يوم/شهر/سنة أولاً (العُرف المحلي)، فإن كان «الشهر» أكبر من 12 (6/16/2026) فهو شهر/يوم/سنة
+    return window.dmyToIso(s) || (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) ? window.dmyToIso(s.replace(/^(\d{1,2})\/(\d{1,2})\//, '$2/$1/')) : null);
   };
 
   /* ---------- قراءة الملاحظة: اسم البرنامج + التاريخ + المبلغ والعملة + نوع المساعدة ---------- */
@@ -701,6 +702,7 @@ window.AidModule = core => {
       sp.data.slice(0, last + 1).forEach((r, i) => {
         const no = sp.headerRow + i + 1;
         if (blank(r)) return emptyRows.push(no);
+        if (i > 0 && r.length === sp.headers.length && r.every((c, j) => normN(c).toLowerCase() === normN(sp.headers[j]).toLowerCase())) return totalRows.push(no); // صف عناوين مكرَّر (جدول ثانٍ في الملف)
         if (r.some(c => /^(المجموع|الإجمالي|الاجمالي|المجموع الكلي)$/.test(String(c).trim()))) return totalRows.push(no);
         data.push(r); rowNos.push(no);
       });
