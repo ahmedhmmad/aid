@@ -739,7 +739,7 @@ window.AidModule = core => {
           <label>المبلغ الافتراضي<input id="defAmt" type="number" step="any" min="0"></label>
           <label>العملة الافتراضية<select id="defCur">${CURRENCIES.map(c => `<option>${c}</option>`).join('')}</select></label>
           <label>تاريخ المساعدة الافتراضي<input id="defDate" type="date" value="${today()}"></label>
-          <label class="chk span3"><input type="checkbox" id="updEx"> تحديث بيانات المستفيدين الموجودين مسبقاً (المطابَقين برقم الهوية)</label>
+          <label class="chk span3"><input type="checkbox" id="updEx" checked> تحديث بيانات المستفيدين الموجودين مسبقاً (المطابَقين برقم الهوية)</label>
         </div>
         <div class="cta"><button class="btn" id="prev">إعادة الفحص</button></div></details></div><div id="step3"></div>`;
       window.initDates($('#step2'));
