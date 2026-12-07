@@ -1074,7 +1074,8 @@ window.AidModule = core => {
   async function reviewView() {
     view.innerHTML = '<p class="empty">جارِ التحميل…</p>';
     let items;
-    const load = async () => { items = await fetchAll('review_items', '*'); };
+    let bens = [];
+    const load = async () => { [items, bens] = await Promise.all([fetchAll('review_items', '*'), fetchAll('beneficiaries', 'id,full_name,kind,id_number,guardian_name,guardian_id_number,phone')]); };
     try { await load(); } catch (e) { view.innerHTML = `<div class="card"><p class="err">تعذّر تحميل الملاحظات: ${esc(e.message || e)}</p><p class="muted">إن لم يُنشأ الجدول بعد فشغّل <code>supabase/migration_v10.sql</code> في Supabase.</p></div>`; return; }
     const cats = [...new Set(items.map(i => i.category).filter(Boolean))].sort();
     const cnt = s => items.filter(i => i.status === 'open' && i.severity === s).length;
@@ -1086,6 +1087,18 @@ window.AidModule = core => {
           <select id="rc"><option value="">كل الأنواع</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div></div>
       <div id="rlist" style="margin-top:18px"></div>`;
     const order = Object.keys(SEV);
+    // الأشخاص المعنيون بالبند: برقم الهوية (أو هوية المعيل) وبالأسماء المذكورة بين «»
+    const nk = x => normN(x || '').replace(/\s+/g, '');
+    const people = i => {
+      const ids = new Set([i.id_number, ...[i.title, i.details].join(' ').match(/\b\d{9}\b/g) || []].filter(x => x && !/^0+$/.test(x)));
+      const names = new Set([i.beneficiary_name, ...[...[i.title, i.details].join(' ').matchAll(/«([^»]+)»/g)].map(m => m[1])].filter(Boolean).map(nk));
+      return bens.filter(b => ids.has(b.id_number) || ids.has(b.guardian_id_number) || names.has(nk(b.full_name))).slice(0, 12);
+    };
+    // واتساب: أرقام مصر 01xxxxxxxxx أو 1xxxxxxxxx ➜ 20…؛ الأرقام الدولية كما هي
+    const wa = ph => { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (/^00/.test(d)) d = d.slice(2); else if (/^01\d{9}$/.test(d)) d = '2' + d; else if (/^1\d{9}$/.test(d)) d = '20' + d; else if (/^05\d{8}$/.test(d)) d = '970' + d.slice(1); return d.length >= 10 ? d : ''; };
+    const contact = b => { const w = wa(b.phone); return `<div class="card" style="padding:10px 12px;margin:6px 0;background:var(--soft)">
+        <b><a href="#/aid-person?id=${b.id}">${esc(b.full_name)}</a></b> <small class="muted">${KINDS[b.kind] || ''}${b.id_number ? ` · هوية <span dir="ltr">${esc(b.id_number)}</span>` : ''}${b.guardian_name ? ` · المعيل: ${esc(b.guardian_name)}` : ''}</small><br>
+        ${b.phone ? `<span dir="ltr">${esc(b.phone)}</span> <a class="btn link" href="tel:+${w || String(b.phone).replace(/\D/g, '')}">📞 اتصال</a>${w ? ` <a class="btn link" href="https://wa.me/${w}" target="_blank" rel="noopener">واتساب</a>` : ''}` : '<small class="muted">لا يوجد رقم جوال</small>'}</div>`; };
     const draw = () => {
       const q = words($('#rq').value), st = $('#rs').value, sv = $('#rv').value, ct = $('#rc').value;
       const l = items.filter(i => (!st || i.status === st) && (!sv || i.severity === sv) && (!ct || i.category === ct) &&
@@ -1097,6 +1110,7 @@ window.AidModule = core => {
         ${i.details ? `<p><b>الخطأ:</b> ${esc(i.details)}</p>` : ''}
         ${i.suggestion ? `<p><b>المقترح:</b> ${esc(i.suggestion)}</p>` : ''}
         <p class="muted"><small>${[i.source_file && `الملف: ${esc(i.source_file)}`, i.program && `البرنامج: ${esc(i.program)}`, i.aid_date && `التاريخ: ${printDate(i.aid_date)}`, i.id_number && `الهوية: <span dir="ltr">${esc(i.id_number)}</span>`].filter(Boolean).join(' · ')}</small></p>
+        ${(pp => pp.length ? `<details><summary><b>المعنيون والتواصل (${pp.length})</b></summary>${pp.map(contact).join('')}</details>` : '')(people(i))}
         ${i.resolution ? `<p><b>ما تم:</b> ${esc(i.resolution)} <small class="muted">${i.resolved_at ? printDate(i.resolved_at.slice(0, 10)) : ''}</small></p>` : ''}
         <div class="btns">${i.beneficiary_name || i.id_number ? `<a class="btn link" href="#/aid?q=${encodeURIComponent(i.id_number && !/^0+$/.test(i.id_number) ? i.id_number : i.beneficiary_name)}">عرض في سجل المساعدات</a>` : ''}
           ${isAdmin() ? (i.status === 'open' ? `<button class="btn link" data-res="${i.id}">✔ تم الحل</button><button class="btn link" data-dis="${i.id}">تجاهل</button>` : `<button class="btn link" data-reo="${i.id}">إعادة فتح</button>`) : ''}</div></div>`).join('')
