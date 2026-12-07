@@ -307,6 +307,7 @@ window.AidModule = core => {
       const sz = $('#apsize'); if (sz) sz.onchange = () => { pageSize = Number(sz.value); page = 1; draw(); };
     };
     if (!(await load())) return;
+    if (params?.get('q')) $('#aq').value = params.get('q'); // قادم من «بحاجة للمراجعة»
     if (params?.get('p')) $('#ap').value = params.get('p'); // قادم من «عرض» في الإعدادات
     draw();
     ['aq', 'ak', 'at', 'ap', 'as', 'af', 'ato'].forEach(id => { $('#' + id).oninput = () => { page = 1; draw(); }; $('#' + id).onchange = () => { page = 1; draw(); }; });
@@ -1067,6 +1068,57 @@ window.AidModule = core => {
   }
 
   // الرئيسية في مشروع المساعدات (aid.html)
+  // بحاجة للمراجعة: ملاحظات عن أخطاء محتملة في البيانات، مع الاقتراح وحالة كل ملاحظة
+  const SEV = { critical: ['حرج', 'off'], high: ['مهم', 'warn'], medium: ['متوسط', ''], info: ['للعلم', ''] };
+  const RSTAT = { open: 'مفتوحة', resolved: 'تم الحل', dismissed: 'مُتجاهلة' };
+  async function reviewView() {
+    view.innerHTML = '<p class="empty">جارِ التحميل…</p>';
+    let items;
+    const load = async () => { items = await fetchAll('review_items', '*'); };
+    try { await load(); } catch (e) { view.innerHTML = `<div class="card"><p class="err">تعذّر تحميل الملاحظات: ${esc(e.message || e)}</p><p class="muted">إن لم يُنشأ الجدول بعد فشغّل <code>supabase/migration_v10.sql</code> في Supabase.</p></div>`; return; }
+    const cats = [...new Set(items.map(i => i.category).filter(Boolean))].sort();
+    const cnt = s => items.filter(i => i.status === 'open' && i.severity === s).length;
+    view.innerHTML = `<div class="page-head"><div><h2>بحاجة للمراجعة</h2><p>أخطاء محتملة في البيانات وُجدت عند مطابقة الكشوف بما سُجّل على الموقع، مع الاقتراح لكل منها.</p></div></div>
+      <div class="card"><p>${Object.keys(SEV).map(s => `<span class="tag ${SEV[s][1]}">${SEV[s][0]}: ${cnt(s)}</span>`).join(' ')} <span class="muted">— الملاحظات المفتوحة</span></p>
+        <div class="toolbar wrap"><input id="rq" type="search" placeholder="بحث بالاسم أو الهوية أو الملف…">
+          <select id="rs"><option value="open">المفتوحة</option><option value="">الكل</option>${opt({ resolved: 'تم الحل', dismissed: 'مُتجاهلة' })}</select>
+          <select id="rv"><option value="">كل الدرجات</option>${opt(Object.fromEntries(Object.entries(SEV).map(([k, v]) => [k, v[0]])))}</select>
+          <select id="rc"><option value="">كل الأنواع</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div></div>
+      <div id="rlist" style="margin-top:18px"></div>`;
+    const order = Object.keys(SEV);
+    const draw = () => {
+      const q = words($('#rq').value), st = $('#rs').value, sv = $('#rv').value, ct = $('#rc').value;
+      const l = items.filter(i => (!st || i.status === st) && (!sv || i.severity === sv) && (!ct || i.category === ct) &&
+        q.every(w => normN([i.title, i.details, i.beneficiary_name, i.id_number, i.source_file, i.program].join(' ')).toLowerCase().includes(w)))
+        .sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+      $('#rlist').innerHTML = l.length ? l.map(i => `<div class="card" style="margin-bottom:12px">
+        <p><span class="tag ${SEV[i.severity][1]}">${SEV[i.severity][0]}</span> ${i.category ? `<span class="tag">${esc(i.category)}</span>` : ''} ${i.status !== 'open' ? `<span class="tag ok">${RSTAT[i.status]}</span>` : ''}</p>
+        <h3 style="margin:6px 0">${esc(i.title)}</h3>
+        ${i.details ? `<p><b>الخطأ:</b> ${esc(i.details)}</p>` : ''}
+        ${i.suggestion ? `<p><b>المقترح:</b> ${esc(i.suggestion)}</p>` : ''}
+        <p class="muted"><small>${[i.source_file && `الملف: ${esc(i.source_file)}`, i.program && `البرنامج: ${esc(i.program)}`, i.aid_date && `التاريخ: ${printDate(i.aid_date)}`, i.id_number && `الهوية: <span dir="ltr">${esc(i.id_number)}</span>`].filter(Boolean).join(' · ')}</small></p>
+        ${i.resolution ? `<p><b>ما تم:</b> ${esc(i.resolution)} <small class="muted">${i.resolved_at ? printDate(i.resolved_at.slice(0, 10)) : ''}</small></p>` : ''}
+        <div class="btns">${i.beneficiary_name || i.id_number ? `<a class="btn link" href="#/aid?q=${encodeURIComponent(i.id_number && !/^0+$/.test(i.id_number) ? i.id_number : i.beneficiary_name)}">عرض في سجل المساعدات</a>` : ''}
+          ${isAdmin() ? (i.status === 'open' ? `<button class="btn link" data-res="${i.id}">✔ تم الحل</button><button class="btn link" data-dis="${i.id}">تجاهل</button>` : `<button class="btn link" data-reo="${i.id}">إعادة فتح</button>`) : ''}</div></div>`).join('')
+        : '<div class="card"><p class="empty">لا توجد ملاحظات بهذه المرشحات.</p></div>';
+    };
+    draw();
+    ['rq', 'rs', 'rv', 'rc'].forEach(id => { $('#' + id).oninput = draw; $('#' + id).onchange = draw; });
+    view.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const d = b.dataset, id = d.res || d.dis || d.reo; if (!id) return;
+      let patch;
+      if (d.reo) patch = { status: 'open', resolution: null, resolved_by: null, resolved_at: null };
+      else {
+        const note = prompt(d.res ? 'ما الذي تم لحل هذه الملاحظة؟' : 'سبب التجاهل:'); if (note === null) return;
+        patch = { status: d.res ? 'resolved' : 'dismissed', resolution: note.trim() || null, resolved_by: getMe().id, resolved_at: new Date().toISOString() };
+      }
+      const { error } = await sb.from('review_items').update(patch).eq('id', id);
+      if (error) return toast(error.message, 'err');
+      Object.assign(items.find(i => i.id === id), patch); toast('تم الحفظ', 'ok'); draw();
+    };
+  }
+
   async function homeView() {
     const me = getMe();
     view.innerHTML = `<div class="page-head"><div><h2>مرحباً، ${esc(me.full_name || '')}</h2><p>${new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p></div></div>
@@ -1077,7 +1129,7 @@ window.AidModule = core => {
 
   return {
     homeView,
-    routes: { beneficiaries: beneficiariesView, aid: aidView, 'aid-person': personView, 'aid-new': aidNewView, 'aid-import': importView, 'aid-settings': settingsView },
+    routes: { beneficiaries: beneficiariesView, aid: aidView, 'aid-person': personView, 'aid-new': aidNewView, 'aid-import': importView, 'aid-settings': settingsView, 'aid-review': reviewView },
     adminRoutes: ['aid-import', 'aid-settings'],
     homeSection,
   };
