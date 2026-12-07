@@ -1079,7 +1079,8 @@ window.AidModule = core => {
     try { await load(); } catch (e) { view.innerHTML = `<div class="card"><p class="err">تعذّر تحميل الملاحظات: ${esc(e.message || e)}</p><p class="muted">إن لم يُنشأ الجدول بعد فشغّل <code>supabase/migration_v10.sql</code> في Supabase.</p></div>`; return; }
     const cats = [...new Set(items.map(i => i.category).filter(Boolean))].sort();
     const cnt = s => items.filter(i => i.status === 'open' && i.severity === s).length;
-    view.innerHTML = `<div class="page-head"><div><h2>بحاجة للمراجعة</h2><p>أخطاء محتملة في البيانات وُجدت عند مطابقة الكشوف بما سُجّل على الموقع، مع الاقتراح لكل منها.</p></div></div>
+    view.innerHTML = `<div class="page-head"><div><h2>بحاجة للمراجعة</h2><p>أخطاء محتملة في البيانات وُجدت عند مطابقة الكشوف بما سُجّل على الموقع، مع الاقتراح لكل منها.</p></div>
+      <div class="cta" style="margin:0"><button class="btn ghost" id="rPdf">تصدير PDF</button></div></div>
       <div class="card"><p>${Object.keys(SEV).map(s => `<span class="tag ${SEV[s][1]}">${SEV[s][0]}: ${cnt(s)}</span>`).join(' ')} <span class="muted">— الملاحظات المفتوحة</span></p>
         <div class="toolbar wrap"><input id="rq" type="search" placeholder="بحث بالاسم أو الهوية أو الملف…">
           <select id="rs"><option value="open">المفتوحة</option><option value="">الكل</option>${opt({ resolved: 'تم الحل', dismissed: 'مُتجاهلة' })}</select>
@@ -1099,11 +1100,49 @@ window.AidModule = core => {
     const contact = b => { const w = wa(b.phone); return `<div class="card" style="padding:10px 12px;margin:6px 0;background:var(--soft)">
         <b><a href="#/aid-person?id=${b.id}">${esc(b.full_name)}</a></b> <small class="muted">${KINDS[b.kind] || ''}${b.id_number ? ` · هوية <span dir="ltr">${esc(b.id_number)}</span>` : ''}${b.guardian_name ? ` · المعيل: ${esc(b.guardian_name)}` : ''}</small><br>
         ${b.phone ? `<span dir="ltr">${esc(b.phone)}</span> <a class="btn link" href="tel:+${w || String(b.phone).replace(/\D/g, '')}">📞 اتصال</a>${w ? ` <a class="btn link" href="https://wa.me/${w}" target="_blank" rel="noopener">واتساب</a>` : ''}` : '<small class="muted">لا يوجد رقم جوال</small>'}</div>`; };
-    const draw = () => {
+    const shown = () => {
       const q = words($('#rq').value), st = $('#rs').value, sv = $('#rv').value, ct = $('#rc').value;
-      const l = items.filter(i => (!st || i.status === st) && (!sv || i.severity === sv) && (!ct || i.category === ct) &&
+      return items.filter(i => (!st || i.status === st) && (!sv || i.severity === sv) && (!ct || i.category === ct) &&
         q.every(w => normN([i.title, i.details, i.beneficiary_name, i.id_number, i.source_file, i.program].join(' ')).toLowerCase().includes(w)))
         .sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+    };
+    // تقرير للطباعة / الحفظ PDF: الحالات المعروضة مع السبب ومكان الظهور والهويات ووسائل الاتصال
+    const exportPdf = () => {
+      const l = shown(); if (!l.length) return toast('لا توجد حالات بهذه المرشحات', 'err');
+      const filt = [$('#rs').selectedOptions[0].text, $('#rv').selectedOptions[0].text, $('#rc').selectedOptions[0].text, $('#rq').value.trim()].filter(Boolean).join(' · ');
+      const phonesIn = t => [...new Set((String(t || '').match(/\+?\d[\d ]{8,14}\d/g) || []).filter(x => x.replace(/\D/g, '').length >= 10 && !/^\d{9}$/.test(x)))];
+      const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بحاجة للمراجعة — ${today()}</title><style>
+        body{font-family:Tahoma,Arial,sans-serif;font-size:12.5px;color:#111;margin:18px}
+        h1{font-size:18px;margin:0 0 4px} .sub{color:#555;margin:0 0 14px}
+        .case{border:1px solid #bbb;border-radius:6px;padding:10px 12px;margin:0 0 12px;page-break-inside:avoid}
+        .case h2{font-size:14px;margin:0 0 6px} .tag{display:inline-block;border:1px solid #888;border-radius:10px;padding:0 8px;font-size:11px;margin-inline-end:4px}
+        .crit{border-color:#b42318;color:#b42318} .high{border-color:#93370d;color:#93370d}
+        table{border-collapse:collapse;width:100%;margin-top:6px} th,td{border:1px solid #ddd;padding:4px 6px;text-align:right;vertical-align:top} th{background:#f3f4f6;width:110px;white-space:nowrap}
+        .ppl td,.ppl th{width:auto} [dir=ltr]{unicode-bidi:isolate} @media print{body{margin:0}}
+      </style></head><body>
+        <h1>بحاجة للمراجعة — ${l.length} حالة</h1><p class="sub">${esc(filt)} · أُعدّ في ${printDate(today())} · سرّي: بيانات شخصية</p>
+        ${l.map((i, n) => { const pp = people(i), ph = phonesIn(i.details); return `<div class="case">
+          <h2>${n + 1}. ${esc(i.title)}</h2>
+          <span class="tag ${i.severity === 'critical' ? 'crit' : i.severity === 'high' ? 'high' : ''}">${SEV[i.severity][0]}</span>${i.category ? `<span class="tag">${esc(i.category)}</span>` : ''}${i.status !== 'open' ? `<span class="tag">${RSTAT[i.status]}</span>` : ''}
+          <table>
+            ${row('سبب الظهور', esc(i.details))}
+            ${row('مكان الظهور', [i.source_file && `الملف: ${esc(i.source_file)}`, i.program && `البرنامج: ${esc(i.program)}`, i.aid_date && `التاريخ: ${printDate(i.aid_date)}`].filter(Boolean).join(' · '))}
+            ${row('رقم الهوية', i.id_number ? `<span dir="ltr">${esc(i.id_number)}</span>` : '')}
+            ${row('أرقام في الكشوف', ph.map(x => `<span dir="ltr">${esc(x)}</span>`).join(' ، '))}
+            ${row('المقترح', esc(i.suggestion))}
+            ${row('ما تم', esc(i.resolution))}
+          </table>
+          ${pp.length ? `<table class="ppl"><tr><th>المعني (على الموقع)</th><th>الفئة</th><th>الهوية</th><th>المعيل</th><th>الجوال</th><th>واتساب</th></tr>
+            ${pp.map(b => `<tr><td>${esc(b.full_name)}</td><td>${KINDS[b.kind] || ''}</td><td dir="ltr">${esc(b.id_number || '')}</td><td>${esc(b.guardian_name || '')}${b.guardian_id_number ? ` <span dir="ltr">(${esc(b.guardian_id_number)})</span>` : ''}</td>
+              <td dir="ltr">${esc(b.phone || '—')}</td><td dir="ltr">${wa(b.phone) ? '+' + wa(b.phone) : ''}</td></tr>`).join('')}</table>` : ''}
+          <p>ملاحظات الاتصال: ..............................................................................................</p></div>`; }).join('')}
+        <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+      const w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة لهذا الموقع', 'err');
+      w.document.write(html); w.document.close();
+    };
+    const draw = () => {
+      const l = shown();
       $('#rlist').innerHTML = l.length ? l.map(i => `<div class="card" style="margin-bottom:12px">
         <p><span class="tag ${SEV[i.severity][1]}">${SEV[i.severity][0]}</span> ${i.category ? `<span class="tag">${esc(i.category)}</span>` : ''} ${i.status !== 'open' ? `<span class="tag ok">${RSTAT[i.status]}</span>` : ''}</p>
         <h3 style="margin:6px 0">${esc(i.title)}</h3>
@@ -1118,6 +1157,7 @@ window.AidModule = core => {
     };
     draw();
     ['rq', 'rs', 'rv', 'rc'].forEach(id => { $('#' + id).oninput = draw; $('#' + id).onchange = draw; });
+    $('#rPdf').onclick = exportPdf;
     view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset, id = d.res || d.dis || d.reo; if (!id) return;
