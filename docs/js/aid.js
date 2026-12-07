@@ -794,7 +794,7 @@ window.AidModule = core => {
       const progSel = $('#impProg').value, gotAid = new Set();
       if (progSel && !progSel.startsWith('__')) {
         for (let from = 0; ; from += 1000) {
-          const { data: ar } = await sb.from('aid_records').select('beneficiary_id, aid_date').eq('program_id', progSel).range(from, from + 999);
+          const { data: ar } = await sb.from('aid_records').select('beneficiary_id, aid_date').eq('program_id', progSel).order('id').range(from, from + 999);
           (ar || []).forEach(x => gotAid.add(x.beneficiary_id + '|' + x.aid_date));
           if (!ar || ar.length < 1000) break;
         }

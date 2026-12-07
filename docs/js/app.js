@@ -28,7 +28,7 @@
   async function fetchAll(table, cols) {
     const out = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from(table).select(cols).order('created_at').range(from, from + 999);
+      const { data, error } = await sb.from(table).select(cols).order('created_at').order('id').range(from, from + 999);
       if (error) throw error;
       out.push(...data);
       if (data.length < 1000) break;
