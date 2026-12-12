@@ -488,9 +488,10 @@ window.AidModule = core => {
       if (!g('aid_date')) return (m.textContent = 'التاريخ إلزامي');
       if (!sel.size) return (m.textContent = 'اختر مستفيداً واحداً على الأقل');
       if (g('amount') == null && g('quantity') == null && !confirm('لم تُدخل مبلغاً ولا كمية. المتابعة؟')) return;
-      // تنبيه التكرار: نفس النوع والتاريخ لنفس المستفيد
-      const dup = [...sel].filter(id => (ctx.byB[id] || []).some(r => r.type_id === g('type_id') && r.aid_date === g('aid_date') && r.status !== 'cancelled'));
-      if (dup.length && !confirm(`${dup.length} من المحدَّدين لديهم مساعدة من نفس النوع بنفس التاريخ مسبقاً:\n${dup.slice(0, 8).map(id => ctx.benById[id].full_name).join('\n')}\n\nالمتابعة وتسجيلها مرة أخرى؟`)) return;
+      // تنبيه التكرار: نفس البرنامج والتاريخ لنفس المستفيد (نفس قاعدة الاستيراد)
+      const pid = g('program_id');
+      const dup = [...sel].filter(id => (ctx.byB[id] || []).some(r => (r.program_id || null) === pid && r.aid_date === g('aid_date') && r.status !== 'cancelled'));
+      if (dup.length && !confirm(`${dup.length} من المحدَّدين لديهم مساعدة في نفس البرنامج بنفس التاريخ مسبقاً:\n${dup.slice(0, 8).map(id => ctx.benById[id].full_name).join('\n')}\n\nالمتابعة وتسجيلها مرة أخرى؟`)) return;
       const base = { type_id: g('type_id'), program_id: g('program_id'), aid_date: g('aid_date'), currency: g('currency'), status: g('status'),
         amount: g('amount') == null ? null : Number(g('amount')), quantity: g('quantity') == null ? null : Number(g('quantity')),
         delivered_by: g('delivered_by'), receipt_ref: g('receipt_ref'), notes: g('notes') };
