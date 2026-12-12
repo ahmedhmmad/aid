@@ -11,6 +11,17 @@
   const ROLE_AR = { admin: 'مشرف', registrar: 'مسجِّل' };
   let me = null;
 
+  // الجوال: كل خلية تأخذ عنوان عمودها (data-label) لتُعرض الجداول كبطاقات على الشاشات الصغيرة.
+  function labelTables() {
+    $$('table.list', view).forEach(t => {
+      const heads = $$('thead th', t).map(th => th.textContent.trim());
+      $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => {
+        if (!td.hasAttribute('colspan') && td.dataset.label !== heads[i]) td.dataset.label = heads[i] || '';
+      }));
+    });
+  }
+  new MutationObserver(labelTables).observe(view, { childList: true, subtree: true });
+
   /* ============================== أدوات ============================== */
   let toastTimer;
   function toast(text, kind = '') {

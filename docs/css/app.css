@@ -397,3 +397,44 @@ table.list.aid-log td:nth-child(4), table.list.aid-log td:nth-child(3) { white-s
 .pager .pg:disabled { opacity: .45; cursor: default; }
 .pager .gap { padding: 0 4px; color: var(--muted); }
 .pager select { width: auto; min-height: 36px; }
+
+/* ===================== الجوال: الجداول كبطاقات ===================== */
+@media (max-width: 640px) {
+  body { font-size: 14.5px; }
+  .main { padding: 12px 10px 90px; }
+  .card { padding: 14px; }
+  .page-head h2 { font-size: 20px; }
+  .brand-box.sm img { width: 130px; }
+  .nav-h { display: none; }
+  .nav a { padding: 7px 12px; font-size: 14px; }
+  .stat .num { font-size: 36px; }
+  .stat.hero .num { font-size: 44px; }
+  .cta .btn.lg { flex: 1 1 100%; padding: 12px 20px; }
+  .toolbar input, .toolbar select, .toolbar .btn { flex: 1 1 100%; min-width: 0; width: 100%; }
+  .toolbar.wrap { grid-template-columns: minmax(0, 1fr); }
+  .toolbar .inl { flex: 1 1 100%; }
+  .toolbar .inl input { flex: 1; width: auto; }
+  .kv { grid-template-columns: 1fr; gap: 0 0; }
+  .kv dd { margin-bottom: 8px; }
+  .savebar { padding: 10px; border-radius: 12px; }
+  .dlg { padding: 18px; }
+  .dlg .btns .btn { flex: 1; }
+
+  .table-wrap { overflow: visible; }
+  .table-wrap[style*="max-height"] { overflow-y: auto; }
+  table.list, table.list.aid-log { min-width: 0; font-size: 14px; }
+  table.list thead { display: none; }
+  table.list, table.list tbody, table.list tr, table.list td { display: block; width: 100%; }
+  table.list tbody tr { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; }
+  table.list tbody tr:hover { background: #fff; }
+  table.list td, table.list.aid-log td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #e6ecf6; text-align: start !important; white-space: normal !important; min-width: 0 !important; }
+  table.list td:last-child { border-bottom: 0; }
+  table.list td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 700; font-size: 12.5px; flex: none; max-width: 45%; }
+  table.list td[data-label=""]::before { content: none; }
+  table.list td:empty { display: none; }
+  table.list td > :not(input) { text-align: end; }
+  table.list td.act { justify-content: flex-end; flex-wrap: wrap; }
+  table.list td[colspan] { display: block; text-align: center !important; }
+  table.list tr.status-row td { padding: 10px 0; }
+  .pager { justify-content: center; }
+}
